@@ -10,7 +10,8 @@ PULL_EXCLUDES=(--exclude=/uploads/ --exclude=/cache/ --exclude=/upgrade/ --exclu
     --exclude=/mu-plugins/mu-plugin.php --exclude=/mu-plugins/wpengine-common/ --exclude='/mu-plugins/wpe-*'
     --exclude=/mu-plugins/wpengine-security-auditor.php --exclude=/mu-plugins/slt-force-strong-passwords.php
     --exclude=/mu-plugins/force-strong-passwords/ --exclude='/mu-plugins/kinsta-mu-plugins*'
-    --exclude='/mu-plugins/gd-system-plugin*' --exclude=/mu-plugins/0-worker.php)
+    --exclude='/mu-plugins/gd-system-plugin*' --exclude=/mu-plugins/0-worker.php
+    --exclude=/plugins/pressable-onepress-login)
 
 # ask_ssh_source "Which server, and why": modes differ on whether staging will do.
 ask_ssh_source() {
@@ -121,7 +122,8 @@ pull_db_ssh() {
 pull_files_ssh() {
     info "Copying wp-content (without uploads)..."
     mkdir -p wp-content
-    rsync -az -e "ssh $(ssh_opts)" "${PULL_EXCLUDES[@]}" \
+    # -L: some hosts (Pressable) symlink platform-managed plugins from outside the docroot.
+    rsync -azL -e "ssh $(ssh_opts)" "${PULL_EXCLUDES[@]}" \
         "$SSH_TARGET:$REMOTE_DOCROOT/wp-content/" wp-content/
     make_writable
 }
