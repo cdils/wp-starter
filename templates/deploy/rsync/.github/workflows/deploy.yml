@@ -2,6 +2,10 @@
 # they differ only in inputs and secrets, so there's no second copy to drift.
 #
 # Host: {{HOST_LABEL}}
+@@if CORE_MANAGED
+#
+# The host manages WordPress core and wp-config.php, so this deploys wp-content only.
+@@endif
 
 name: Build & Deploy
 
@@ -149,6 +153,7 @@ jobs:
           # Excludes are anchored with a leading / when they mean the docroot root. An
           # unanchored pattern matches its basename at any depth.
 
+@@if !CORE_MANAGED
           # Pass 1 - root files only. "- /*/" skips every top-level directory. No --delete.
           rsync -avz --chmod=F644 "${DRY[@]}" \
             -f '- /*/' \
@@ -178,6 +183,10 @@ jobs:
               -e "$SSH_CMD" \
               "cms/$dir/" "${DEST}${dir}/"
           done
+@@endif
+@@if CORE_MANAGED
+          # The host manages core and the docroot, so only wp-content is deployed.
+@@endif
 
           # Pass 3 - wp-content. Patterns are relative to THIS transfer root, so they
           # carry no "wp-content/" prefix. Drop-ins and host folders are anchored: plugins
@@ -192,7 +201,16 @@ jobs:
           # The first matching rule wins, so the excludes come BEFORE the risk rules. After
           # them, "risk /plugins/***" would match a host's plugin first and --delete would
           # remove the plugin the exclude was meant to keep.
+@@if CORE_MANAGED
+          #
+          # No -p, -o or -g, and -O: the host owns wp-content, plugins/ and themes/ (root),
+          # so changing their mode, group or mtime fails the deploy. --chmod still sets
+          # modes on new files.
+          rsync -rltvz -O --delete --chmod=D755,F644 "${DRY[@]}" \
+@@endif
+@@if !CORE_MANAGED
           rsync -avz --delete --chmod=D755,F644 "${DRY[@]}" \
+@@endif
             --exclude='.htaccess' \
             --exclude='/uploads/' \
             --exclude='/cache/' \
