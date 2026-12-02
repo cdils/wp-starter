@@ -77,8 +77,9 @@ jobs:
           cp -R wp-content/. deploy/
           rm -rf deploy/uploads
 
-          find deploy -type d \( -name .git -o -name .github -o -name tests -o -name node_modules \) \
-            -prune -exec rm -rf {} +
+          # Strip VCS metadata only. Plugins ship exactly as Composer installed them: some load
+          # runtime files from their own node_modules/ (The Events Calendar's php-date-formatter).
+          find deploy -type d \( -name .git -o -name .github \) -prune -exec rm -rf {} +
           find deploy \( -name '.env' -o -name '.env.*' -o -name 'id_rsa*' -o -name '*.pem' -o -name 'auth.json' \) -delete
 
       # sync: full mirrors deletions. The repo owns only plugins/ and themes/, so each is
