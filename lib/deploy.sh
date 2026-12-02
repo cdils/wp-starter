@@ -8,6 +8,7 @@ ask_deploy() {
         siteground "SiteGround" \
         hostgator "HostGator" \
         godaddy "GoDaddy (SFTP)" \
+        pressable "Pressable" \
         ssh "Other host with SSH and rsync" \
         sftp "Other host with SFTP only"
 
@@ -74,7 +75,7 @@ derive_deploy_tokens() {
     fi
 
     export HOST_LABEL="" TRANSPORT="" SSH_PORT="22" SECRET_NAMES="" DEPLOY_SUMMARY="" HAS_SSH=false
-    export ROOT_EXCLUDE_FLAGS="" WP_CONTENT_EXCLUDE_FLAGS=""
+    export ROOT_EXCLUDE_FLAGS="" WP_CONTENT_EXCLUDE_FLAGS="" CORE_MANAGED=false
     export WP_CONTENT_EXCLUDE_WPE="" ROOT_EXCLUDE_WPE="" BUILD_STEPS=""
 
     [ "$DEPLOY" = true ] || return 0
@@ -82,6 +83,8 @@ derive_deploy_tokens() {
     local preset="$STARTER_ROOT/templates/deploy/hosts/${DEPLOY_HOST}.conf"
     [ -f "$preset" ] || die "Unknown host preset: $DEPLOY_HOST"
     local ROOT_EXCLUDES="" WP_CONTENT_EXCLUDES=""
+    # A preset sets CORE_MANAGED=true when the host owns core and wp-config.php.
+    CORE_MANAGED=false
     # shellcheck disable=SC1090
     . "$preset"
     # The SFTP deploy mirrors plugins/ and themes/ as separate jobs, with no exclude hook.
@@ -97,6 +100,9 @@ derive_deploy_tokens() {
     case "$TRANSPORT" in
         rsync)
             DEPLOY_SUMMARY="rsync over SSH in three passes, with \`--delete\` scoped to \`wp-admin\`, \`wp-includes\`, and the \`plugins\` and \`themes\` folders of \`wp-content\`. The server keeps its own \`wp-config.php\`. Run the deploy workflow by hand with \`dry_run\` to rehearse."
+            if [ "$CORE_MANAGED" = true ]; then
+                DEPLOY_SUMMARY="rsync over SSH of \`wp-content\` only, with \`--delete\` scoped to its \`plugins\` and \`themes\` folders. $HOST_LABEL manages WordPress core and \`wp-config.php\`, so the lockfile's core version applies locally and in CI only. Run the deploy workflow by hand with \`dry_run\` to rehearse."
+            fi
             SECRET_NAMES="\`SSH_HOST\`, \`SSH_USER\`, \`SSH_PATH\`, \`SSH_PORT\`, \`SSH_PRIVATE_KEY\`. Optional: \`SSH_KNOWN_HOSTS\` to pin the host key."
             HAS_SSH=true
             ;;
@@ -117,7 +123,7 @@ derive_deploy_tokens() {
 
     BUILD_STEPS=$(perl "$STARTER_ROOT/lib/render.pl" build-steps.yml \
         < "$STARTER_ROOT/templates/deploy/partials/build-steps.yml")
-    export TRANSPORT HOST_LABEL SSH_PORT
+    export TRANSPORT HOST_LABEL SSH_PORT CORE_MANAGED
 }
 
 render_ci_and_deploy() {

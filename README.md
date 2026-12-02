@@ -92,6 +92,7 @@ If the failure message mentioned a database copy in a temporary folder, delete t
 | `siteground` | rsync | Port 18765, SG plugins excluded |
 | `hostgator` | rsync | Port 2222, host plugins excluded |
 | `godaddy`, `sftp` | SFTP | `wp-content/plugins` and `themes` only; server core isn't managed by Composer |
+| `pressable` | rsync | `wp-content` only: Pressable manages core, `wp-config.php` and its symlinked plugins. Docroot `/srv/htdocs` |
 | `ssh` | rsync | Any host with SSH |
 
 **To add a host,** create one file in `templates/deploy/hosts/`. That's all, apart from adding it to the menu in `lib/deploy.sh`.
@@ -102,13 +103,14 @@ TRANSPORT='rsync'      # rsync, sftp or wpe
 SSH_PORT='22'
 ROOT_EXCLUDES=''       # docroot files the host owns, space-separated
 WP_CONTENT_EXCLUDES='' # paths in wp-content the host owns
+CORE_MANAGED='false'   # optional: true when the host owns core and wp-config.php (rsync only)
 ```
 
-Before relying on a new preset, list what's on the server. Deploys only delete inside `wp-content/plugins` and `wp-content/themes`, the folders the repo owns. Everything else in `wp-content` (media folders, mu-plugins the repo doesn't track, `languages`, plugin key files) is left alone, for every transport. Host-managed plugins inside `plugins/` still need excluding in the preset, or the deploy will delete them. Preset excludes match only at the root of their transfer.
+Before relying on a new preset, list what's on the server. Deploys only delete inside `wp-content/plugins` and `wp-content/themes`, the folders the repo owns. Everything else in `wp-content` (media folders, mu-plugins the repo doesn't track, `languages`, plugin key files) is left alone, for every transport. Host-managed plugins inside `plugins/` still need excluding in the preset, or the deploy will delete them. Write them without a trailing slash (`plugins/sg-security`, not `plugins/sg-security/`): a trailing slash matches only directories, and some hosts install their plugins as symlinks. Preset excludes match only at the root of their transfer.
 
 ## How the rsync deploy stays safe
 
-`--delete` is never rooted at the docroot, because a docroot can hold sibling sites, host tools and logs. It runs in three passes: root files with no delete, then `wp-admin` and `wp-includes`, then `wp-content`, where only `plugins/` and `themes/` see deletions. Run the deploy workflow by hand with `dry_run` before the first real deploy.
+`--delete` is never rooted at the docroot, because a docroot can hold sibling sites, host tools and logs. It runs in three passes: root files with no delete, then `wp-admin` and `wp-includes`, then `wp-content`, where only `plugins/` and `themes/` see deletions. On a host that manages core (`CORE_MANAGED`, such as Pressable), only the `wp-content` pass runs. Run the deploy workflow by hand with `dry_run` before the first real deploy.
 
 No deploy workflow runs until the repository variable `DEPLOY_ENABLED` is `true`, so pushing a new repo can't deploy. A `dry_run` works before that. Secrets use the same names in each GitHub environment; the reusable workflow's job picks the right set.
 
@@ -149,7 +151,7 @@ Every prompt can be answered this way. Yes/no answers take `true` or `false`.
 | `PRODUCTION_URL` | new | Full URL |
 | `PROD_INTEGRATION` | new, adopt | Load missing media from production |
 | `WP_MIGRATE`, `GRAVITY_FORMS`, `YOAST_PREMIUM` | new, adopt | Premium Composer repos |
-| `DEPLOY_HOST` | new, adopt | `none`, `bigscoots`, `wpengine`, `siteground`, `hostgator`, `godaddy`, `ssh`, `sftp` |
+| `DEPLOY_HOST` | new, adopt | `none`, `bigscoots`, `wpengine`, `siteground`, `hostgator`, `godaddy`, `pressable`, `ssh`, `sftp` |
 | `PROD_BRANCH`, `STAGING_BRANCH` | new, adopt | Branch names |
 | `HAS_STAGING`, `STAGING_URL` | new, adopt | Staging site, and its full URL |
 | `WPE_ENV_PRODUCTION`, `WPE_ENV_STAGING` | new, adopt | WP Engine install names |
