@@ -187,11 +187,12 @@ jobs:
           # else in wp-content is the server's: media folders, mu-plugins the repo doesn't
           # track, languages, and plugin key files whose loss breaks things like 2FA.
           # "protect" shields it from --delete while tracked files still transfer, which a
-          # plain --exclude wouldn't. The first matching rule wins, so "risk" comes first.
+          # plain --exclude wouldn't.
+          #
+          # The first matching rule wins, so the excludes come BEFORE the risk rules. After
+          # them, "risk /plugins/***" would match a host's plugin first and --delete would
+          # remove the plugin the exclude was meant to keep.
           rsync -avz --delete --chmod=D755,F644 "${DRY[@]}" \
-            --filter='risk /plugins/***' \
-            --filter='risk /themes/***' \
-            --filter='protect /***' \
             --exclude='.htaccess' \
             --exclude='/uploads/' \
             --exclude='/cache/' \
@@ -203,6 +204,9 @@ jobs:
             --exclude='debug.log' \
             --exclude='error_log' \
             {{WP_CONTENT_EXCLUDE_FLAGS}}
+            --filter='risk /plugins/***' \
+            --filter='risk /themes/***' \
+            --filter='protect /***' \
             -e "$SSH_CMD" \
             cms/wp-content/ "${DEST}wp-content/"
 

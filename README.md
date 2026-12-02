@@ -104,7 +104,7 @@ ROOT_EXCLUDES=''       # docroot files the host owns, space-separated
 WP_CONTENT_EXCLUDES='' # paths in wp-content the host owns
 ```
 
-Before relying on a new preset, list what's on the server. Deploys only delete inside `wp-content/plugins` and `wp-content/themes`, the folders the repo owns. Everything else in `wp-content` (media folders, mu-plugins the repo doesn't track, `languages`, plugin key files) is left alone, for every transport. Host-managed plugins inside `plugins/` still need excluding in the preset, or the deploy will delete them. Preset excludes match only at the root of their transfer.
+Before relying on a new preset, list what's on the server. Deploys only delete inside `wp-content/plugins` and `wp-content/themes`, the folders the repo owns. Everything else in `wp-content` (media folders, mu-plugins the repo doesn't track, `languages`, plugin key files) is left alone, for every transport. Host-managed plugins inside `plugins/` still need excluding in the preset, or the deploy will delete them. Write them without a trailing slash (`plugins/sg-security`, not `plugins/sg-security/`): a trailing slash matches only directories, and some hosts install their plugins as symlinks. Preset excludes match only at the root of their transfer.
 
 ## How the rsync deploy stays safe
 
