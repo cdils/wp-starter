@@ -28,10 +28,27 @@ ask_common() {
     ask GITHUB_REPO "GitHub repository name" "$PROJECT_NAME"
 }
 
+# Adopt asks after the pull, so it only offers the plugins the site has. A value that's
+# already set (a config file or a resume) always wins.
 ask_premium() {
-    ask_yn WP_MIGRATE "Use WP Migrate DB Pro (needs auth.json)?" n
-    ask_yn GRAVITY_FORMS "Use Gravity Forms from its Composer repo (needs auth.json)?" n
-    ask_yn YOAST_PREMIUM "Use Yoast SEO Premium from its Composer repo (needs auth.json)?" n
+    local host label package flag slug skipped=""
+    for host in $PREMIUM_VENDOR_HOSTS; do
+        IFS='|' read -r label _ _ package flag _ <<< "$(premium_vendor "$host")"
+        # Each package is named after the folder it installs to.
+        slug="${package##*/}"
+        slug="${slug%%:*}"
+        if [ "$MODE" != adopt ]; then
+            ask_yn "$flag" "Use $label from its Composer repo (needs auth.json)? Enter to skip" n
+        elif [ -d "wp-content/plugins/$slug" ] || is_set "$flag"; then
+            ask_yn "$flag" "This site has $label. Install it from its Composer repo (needs auth.json)? No tracks the pulled copy in git" n
+        else
+            printf -v "$flag" '%s' false
+            export "${flag?}"
+            remember "$flag"
+            skipped="${skipped:+$skipped, }$label"
+        fi
+    done
+    [ -z "$skipped" ] || info "Not on this site, skipped: $skipped"
 }
 
 ask_production() {
@@ -475,9 +492,32 @@ create_github_repo() {
     git rev-parse --verify -q HEAD >/dev/null || { info "No commit yet; skipping GitHub."; return 0; }
     git remote get-url origin >/dev/null 2>&1 && { info "Remote 'origin' already set."; return 0; }
 
-    confirm "Create a private GitHub repo ${GITHUB_OWNER}/${GITHUB_REPO} and push?" || return 0
-    gh repo create "${GITHUB_OWNER}/${GITHUB_REPO}" --private --source=. --remote=origin
-    git push -u origin --all
+    local repo="${GITHUB_OWNER}/${GITHUB_REPO}" found="" name="" empty="" visibility="" url="" ssh_url=""
+    found=$(gh repo view "$repo" --json nameWithOwner,isEmpty,visibility,url,sshUrl \
+        --jq '[.nameWithOwner, .isEmpty, .visibility, .url, .sshUrl] | join("|")' 2>/dev/null || true)
+    IFS='|' read -r name empty visibility url ssh_url <<< "$found"
+    # GitHub redirects a renamed repo's old name, and that old name is free to use.
+    if [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" ]; then
+        name=""
+    fi
+
+    if [ -z "$name" ]; then
+        confirm "Create a private GitHub repo $repo and push?" || return 0
+        gh repo create "$repo" --private --source=. --remote=origin
+    elif [ "$empty" = true ]; then
+        confirm "GitHub repo $repo already exists ($visibility, empty). Push to it?" || return 0
+        if [ "$(gh config get git_protocol 2>/dev/null || true)" = ssh ]; then url="$ssh_url"; else url="$url.git"; fi
+        git remote add origin "$url"
+    else
+        warn "GitHub repo $repo already exists and isn't empty, so nothing was pushed."
+        info "If it's this site's repo, set it up with clone instead. Otherwise push to a new name:"
+        info "  gh repo create ${GITHUB_OWNER}/NEW-NAME --private --source=. --remote=origin"
+        info "  git push -u origin --all"
+        return 0
+    fi
+
+    # Without a remote, a resume tries again instead of assuming the push happened.
+    git push -u origin --all || { git remote remove origin; die "Couldn't push to $repo."; }
 }
 
 print_deploy_checklist() {

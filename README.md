@@ -39,7 +39,7 @@ Adopting copies the production database to your machine, including users' names,
 
 **`clone`** needs git access to the repo, plus a database source: a dump file, SSH access to any environment (staging is safer, since production holds real people's data), a fresh install, or nothing for now.
 
-**Premium Composer repos** need each project's own credentials, since licenses usually differ per client. The wizard writes `auth.json` with placeholders for the plugins you picked, then waits while you fill it in. It checks Gravity Forms credentials right away; the other vendors are only checked at the Composer install, and the wizard names the vendor if one fails. Don't have a license yet? Type `skip` at the pause: setup finishes without that plugin and prints the commands to add it later. (In `clone`, the plugins belong to the repo, so you can't skip them; ask the team for credentials.)
+**Premium Composer repos** are optional. `new` asks about each one, and `adopt` only asks about the ones the site has. They need each project's own credentials, since licenses usually differ per client. The wizard writes `auth.json` with placeholders for the plugins you picked, then waits while you fill it in. It checks Gravity Forms credentials right away; the other vendors are only checked at the Composer install, and the wizard names the vendor if one fails. Don't have a license yet? Type `skip` at the pause: setup finishes without that plugin and prints the commands to add it later. (In `clone`, the plugins belong to the repo, so you can't skip them; ask the team for credentials.)
 
 | Plugin | Credentials |
 |---|---|
